@@ -1,5 +1,7 @@
 # workemailfinder-mcp
 
+[![moltboter/workemailfinder-mcp MCP server](https://glama.ai/mcp/servers/moltboter/workemailfinder-mcp/badges/score.svg)](https://glama.ai/mcp/servers/moltboter/workemailfinder-mcp)
+
 A small local MCP server for cold email prep. It runs on your machine over stdio, needs no account or API key, and has three tools:
 
 | Tool | What it does |
@@ -57,7 +59,7 @@ This package guesses patterns; it does not know which pattern a given company ac
 
 ## Glama
 
-WorkEmailFinder is listed on [Glama](https://glama.ai/mcp/connectors/com.workemailfinder/workemailfinder), where you can browse each tool, check its quality score and try the server online with the [MCP Inspector](https://glama.ai/mcp/inspector).
+This server is listed on [Glama](https://glama.ai/mcp/servers/moltboter/workemailfinder-mcp), where you can browse its tools, check its quality score and try it online with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing. The hosted version is listed as a [Glama connector](https://glama.ai/mcp/connectors/com.workemailfinder/workemailfinder).
 
 ## Develop
 
