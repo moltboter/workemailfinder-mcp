@@ -18,37 +18,56 @@ export type MxResult = { hasMail: boolean | null; hosts: string[] };
 
 const mxCache = new Map<string, { at: number; value: MxResult }>();
 
-/** MX lookup with RFC 5321 implicit-MX fallback to A/AAAA and null-MX handling. */
+// An explicit Null MX disables implicit routing even when the website has
+// an IP address (RFC 7505, section 3). A DNS failure is neither a hit nor a miss.
+async function readMailRoute(key: string): Promise<MxResult> {
+  const mx = await doh(key, 'MX');
+  if (mx.Status === 3) return { hasMail: false, hosts: [] };
+  if (mx.Status !== 0) return { hasMail: null, hosts: [] };
+
+  const records = (mx.Answer ?? []).filter((a) => a.type === 15);
+  if (records.length) {
+    const hosts = records
+      .map((a) =>
+        a.data
+          .trim()
+          .match(/^\d+\s+(\S+)$/)?.[1]
+          ?.replace(/\.$/, '')
+      )
+      .filter((host): host is string => !!host);
+    if (hosts.length) return { hasMail: true, hosts: hosts.slice(0, 3) };
+    const noMail =
+      records.length === 1 && /^0\s+\.$/.test(records[0].data.trim());
+    return { hasMail: noMail ? false : null, hosts: [] };
+  }
+
+  // Only a successful response with no MX permits an implicit MX (RFC 5321).
+  const addresses = await Promise.allSettled([doh(key, 'A'), doh(key, 'AAAA')]);
+  let incomplete = false;
+  for (const [index, response] of addresses.entries()) {
+    if (response.status === 'rejected' || response.value.Status !== 0) {
+      incomplete = true;
+    } else if (
+      response.value.Answer?.some((a) => a.type === (index === 0 ? 1 : 28))
+    ) {
+      return { hasMail: true, hosts: [] };
+    }
+  }
+  return { hasMail: incomplete ? null : false, hosts: [] };
+}
+
 export async function lookupMx(domain: string): Promise<MxResult> {
   const key = domain.toLowerCase();
   const hit = mxCache.get(key);
   if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.value;
-  let value: MxResult;
-  try {
-    const mx = await doh(key, 'MX');
-    if (mx.Status === 3)
-      value = { hasMail: false, hosts: [] }; // NXDOMAIN
-    else {
-      const hosts = (mx.Answer || [])
-        .filter((a) => a.type === 15)
-        .map((a) => a.data.split(' ').pop()!.replace(/\.$/, ''))
-        .filter(Boolean);
-      if (hosts.length === 1 && hosts[0] === '')
-        value = { hasMail: false, hosts: [] };
-      else if (hosts.length) {
-        const nullMx = hosts.every((h) => h === '' || h === '.');
-        value = { hasMail: !nullMx, hosts: nullMx ? [] : hosts.slice(0, 3) };
-      } else {
-        const a = await doh(key, 'A');
-        const hasA = (a.Answer || []).some((x) => x.type === 1);
-        value = { hasMail: hasA, hosts: [] };
-      }
-    }
-  } catch {
-    value = { hasMail: null, hosts: [] };
+  const value = await readMailRoute(key).catch(() => ({
+    hasMail: null,
+    hosts: [],
+  }));
+  if (value.hasMail !== null) {
+    if (mxCache.size > 5000) mxCache.clear();
+    mxCache.set(key, { at: Date.now(), value });
   }
-  if (mxCache.size > 5000) mxCache.clear();
-  mxCache.set(key, { at: Date.now(), value });
   return value;
 }
 

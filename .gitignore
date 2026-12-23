@@ -1,2 +1,12 @@
 node_modules/
 .DS_Store
+
+# Local settings and test data
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.log
+.tmp/

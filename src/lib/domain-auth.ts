@@ -2,9 +2,8 @@
 // Inspects MX, SPF, DMARC and either a user-supplied DKIM selector or a small
 // set of common selectors (explicitly labeled as sampled).
 
-import { cleanDomain } from './permutator.js';
-
 import { lookupMx, lookupTxt } from './dns.js';
+import { cleanDomain } from './permutator.js';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'info';
 
@@ -313,12 +312,12 @@ export async function checkDomainAuth(
           : 'warn';
   const mxSummary =
     mxRes.hasMail === false
-      ? 'No MX or A record found (or explicit Null MX). This domain does not accept email.'
+      ? 'The domain has no mail route or explicitly declines mail with a Null MX.'
       : mxRes.hasMail === null
-        ? 'DNS lookup for MX timed out. Try again.'
+        ? 'The DNS check was inconclusive. Try again in a moment.'
         : mxRes.hosts.length
           ? `${mxRes.hosts.length} MX host${mxRes.hosts.length === 1 ? '' : 's'} published${provider ? ` (${provider})` : ''}.`
-          : 'No MX record published; falling back to A record (implicit MX). Hosted mail should publish explicit MX.';
+          : 'Only an address record (A or AAAA) is available as a fallback. Publish an MX record for hosted mail.';
 
   const spf = analyzeSpf(rootTxt, domain);
   const dmarc = analyzeDmarc(dmarcTxt, domain);

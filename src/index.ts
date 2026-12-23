@@ -6,9 +6,9 @@ import { checkDomainAuth } from './lib/domain-auth.js';
 import { checkEmails } from './lib/email-check.js';
 import { cleanDomain, permutations } from './lib/permutator.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const HOSTED =
-  'For the company-specific format a domain actually uses, plus SMTP verification of a single address, use the hosted WorkEmailFinder server at https://workemailfinder.com/api/mcp or https://workemailfinder.com.';
+  'These are possible formats. The hosted MCP at https://workemailfinder.com/api/mcp adds ranked patterns and DNS checks. For verified work emails, use the website at https://workemailfinder.com/.';
 
 const json = (data: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
@@ -90,7 +90,9 @@ export function createServer(): McpServer {
           .string()
           .max(63)
           .optional()
-          .describe('Optional DKIM selector to check instead of the common ones'),
+          .describe(
+            'Optional DKIM selector to check instead of the common ones'
+          ),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

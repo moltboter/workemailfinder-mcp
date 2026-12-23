@@ -23338,6 +23338,81 @@ function toError(value) {
   return value instanceof Error ? value : new Error(String(value));
 }
 
+// src/lib/dns.ts
+async function doh(name, type, timeoutMs = 4e3) {
+  const url2 = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`;
+  const res = await fetch(url2, {
+    headers: { accept: "application/dns-json" },
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!res.ok) throw new Error(`DoH ${res.status}`);
+  return await res.json();
+}
+var mxCache = /* @__PURE__ */ new Map();
+async function readMailRoute(key) {
+  const mx = await doh(key, "MX");
+  if (mx.Status === 3) return { hasMail: false, hosts: [] };
+  if (mx.Status !== 0) return { hasMail: null, hosts: [] };
+  const records = (mx.Answer ?? []).filter((a) => a.type === 15);
+  if (records.length) {
+    const hosts = records.map(
+      (a) => a.data.trim().match(/^\d+\s+(\S+)$/)?.[1]?.replace(/\.$/, "")
+    ).filter((host) => !!host);
+    if (hosts.length) return { hasMail: true, hosts: hosts.slice(0, 3) };
+    const noMail = records.length === 1 && /^0\s+\.$/.test(records[0].data.trim());
+    return { hasMail: noMail ? false : null, hosts: [] };
+  }
+  const addresses = await Promise.allSettled([doh(key, "A"), doh(key, "AAAA")]);
+  let incomplete = false;
+  for (const [index, response] of addresses.entries()) {
+    if (response.status === "rejected" || response.value.Status !== 0) {
+      incomplete = true;
+    } else if (response.value.Answer?.some((a) => a.type === (index === 0 ? 1 : 28))) {
+      return { hasMail: true, hosts: [] };
+    }
+  }
+  return { hasMail: incomplete ? null : false, hosts: [] };
+}
+async function lookupMx(domain) {
+  const key = domain.toLowerCase();
+  const hit = mxCache.get(key);
+  if (hit && Date.now() - hit.at < 30 * 60 * 1e3) return hit.value;
+  const value = await readMailRoute(key).catch(() => ({
+    hasMail: null,
+    hosts: []
+  }));
+  if (value.hasMail !== null) {
+    if (mxCache.size > 5e3) mxCache.clear();
+    mxCache.set(key, { at: Date.now(), value });
+  }
+  return value;
+}
+function parseTxtData(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed.includes('"')) return trimmed;
+  const parts = [];
+  for (const m of trimmed.matchAll(/"((?:\\.|[^"\\])*)"/g)) {
+    parts.push(m[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
+  }
+  return parts.length ? parts.join("") : trimmed.replace(/^"|"$/g, "");
+}
+var txtCache = /* @__PURE__ */ new Map();
+async function lookupTxt(name) {
+  const key = name.toLowerCase().replace(/\.$/, "");
+  const hit = txtCache.get(key);
+  if (hit && Date.now() - hit.at < 30 * 60 * 1e3) return hit.value;
+  let value = [];
+  try {
+    const r = await doh(key, "TXT");
+    value = (r.Answer || []).filter((a) => a.type === 16).map((a) => parseTxtData(a.data)).filter(Boolean);
+  } catch {
+    value = [];
+  }
+  if (txtCache.size > 5e3) txtCache.clear();
+  txtCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
 // src/lib/permutator.ts
 var clean = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function cleanDomain(raw) {
@@ -23390,72 +23465,6 @@ function permutations(first, last, domainRaw, middle = "") {
     out.push({ email: email3, pattern, common });
   }
   return out;
-}
-
-// src/lib/dns.ts
-async function doh(name, type, timeoutMs = 4e3) {
-  const url2 = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`;
-  const res = await fetch(url2, {
-    headers: { accept: "application/dns-json" },
-    signal: AbortSignal.timeout(timeoutMs)
-  });
-  if (!res.ok) throw new Error(`DoH ${res.status}`);
-  return await res.json();
-}
-var mxCache = /* @__PURE__ */ new Map();
-async function lookupMx(domain) {
-  const key = domain.toLowerCase();
-  const hit = mxCache.get(key);
-  if (hit && Date.now() - hit.at < 30 * 60 * 1e3) return hit.value;
-  let value;
-  try {
-    const mx = await doh(key, "MX");
-    if (mx.Status === 3)
-      value = { hasMail: false, hosts: [] };
-    else {
-      const hosts = (mx.Answer || []).filter((a) => a.type === 15).map((a) => a.data.split(" ").pop().replace(/\.$/, "")).filter(Boolean);
-      if (hosts.length === 1 && hosts[0] === "")
-        value = { hasMail: false, hosts: [] };
-      else if (hosts.length) {
-        const nullMx = hosts.every((h) => h === "" || h === ".");
-        value = { hasMail: !nullMx, hosts: nullMx ? [] : hosts.slice(0, 3) };
-      } else {
-        const a = await doh(key, "A");
-        const hasA = (a.Answer || []).some((x) => x.type === 1);
-        value = { hasMail: hasA, hosts: [] };
-      }
-    }
-  } catch {
-    value = { hasMail: null, hosts: [] };
-  }
-  if (mxCache.size > 5e3) mxCache.clear();
-  mxCache.set(key, { at: Date.now(), value });
-  return value;
-}
-function parseTxtData(raw) {
-  const trimmed = raw.trim();
-  if (!trimmed.includes('"')) return trimmed;
-  const parts = [];
-  for (const m of trimmed.matchAll(/"((?:\\.|[^"\\])*)"/g)) {
-    parts.push(m[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
-  }
-  return parts.length ? parts.join("") : trimmed.replace(/^"|"$/g, "");
-}
-var txtCache = /* @__PURE__ */ new Map();
-async function lookupTxt(name) {
-  const key = name.toLowerCase().replace(/\.$/, "");
-  const hit = txtCache.get(key);
-  if (hit && Date.now() - hit.at < 30 * 60 * 1e3) return hit.value;
-  let value = [];
-  try {
-    const r = await doh(key, "TXT");
-    value = (r.Answer || []).filter((a) => a.type === 16).map((a) => parseTxtData(a.data)).filter(Boolean);
-  } catch {
-    value = [];
-  }
-  if (txtCache.size > 5e3) txtCache.clear();
-  txtCache.set(key, { at: Date.now(), value });
-  return value;
 }
 
 // src/lib/domain-auth.ts
@@ -23661,7 +23670,7 @@ async function checkDomainAuth(rawDomain, customDkimSelector) {
   ]);
   const provider = detectMailProvider(mxRes.hosts);
   const mxStatus = mxRes.hasMail === false ? "fail" : mxRes.hasMail === null ? "warn" : mxRes.hosts.length ? "pass" : "warn";
-  const mxSummary = mxRes.hasMail === false ? "No MX or A record found (or explicit Null MX). This domain does not accept email." : mxRes.hasMail === null ? "DNS lookup for MX timed out. Try again." : mxRes.hosts.length ? `${mxRes.hosts.length} MX host${mxRes.hosts.length === 1 ? "" : "s"} published${provider ? ` (${provider})` : ""}.` : "No MX record published; falling back to A record (implicit MX). Hosted mail should publish explicit MX.";
+  const mxSummary = mxRes.hasMail === false ? "The domain has no mail route or explicitly declines mail with a Null MX." : mxRes.hasMail === null ? "The DNS check was inconclusive. Try again in a moment." : mxRes.hosts.length ? `${mxRes.hosts.length} MX host${mxRes.hosts.length === 1 ? "" : "s"} published${provider ? ` (${provider})` : ""}.` : "Only an address record (A or AAAA) is available as a fallback. Publish an MX record for hosted mail.";
   const spf = analyzeSpf(rootTxt, domain);
   const dmarc = analyzeDmarc(dmarcTxt, domain);
   const matched = [];
@@ -23977,8 +23986,8 @@ async function checkEmails(raw) {
 }
 
 // src/index.ts
-var VERSION2 = "1.0.0";
-var HOSTED = "For the company-specific format a domain actually uses, plus SMTP verification of a single address, use the hosted WorkEmailFinder server at https://workemailfinder.com/api/mcp or https://workemailfinder.com.";
+var VERSION2 = "1.0.1";
+var HOSTED = "These are possible formats. The hosted MCP at https://workemailfinder.com/api/mcp adds ranked patterns and DNS checks. For verified work emails, use the website at https://workemailfinder.com/.";
 var json = (data) => ({
   content: [{ type: "text", text: JSON.stringify(data, null, 2) }]
 });
@@ -24044,7 +24053,9 @@ function createServer() {
       description: "Look up a sending domain's MX hosts and mail provider, parse SPF (policy and DNS lookup count against the limit of 10), DMARC policy and reporting, and probe common DKIM selectors or one you name. Uses DNS over HTTPS.",
       inputSchema: object({
         domain: string2().min(3).max(253),
-        dkim_selector: string2().max(63).optional().describe("Optional DKIM selector to check instead of the common ones")
+        dkim_selector: string2().max(63).optional().describe(
+          "Optional DKIM selector to check instead of the common ones"
+        )
       }),
       annotations: { readOnlyHint: true, openWorldHint: true }
     },

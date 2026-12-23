@@ -1,6 +1,6 @@
 {
   "name": "workemailfinder-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local MCP server: work email format guesses, email list checks and MX/SPF/DMARC/DKIM lookups. No API key.",
   "type": "module",
   "bin": { "workemailfinder-mcp": "dist/index.js" },

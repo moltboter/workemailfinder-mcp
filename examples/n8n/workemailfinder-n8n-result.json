@@ -1,0 +1,8 @@
+{
+  "row": 1,
+  "domain": "studio.example.com",
+  "hasMail": false,
+  "next_step": "stop",
+  "patterns": [],
+  "issue": null
+}

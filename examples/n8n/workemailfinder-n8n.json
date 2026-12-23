@@ -1,0 +1,100 @@
+{
+  "name": "WorkEmailFinder · Check company email patterns and mail routing",
+  "nodes": [
+    {
+      "id": "a4b5fede-a8ff-4136-845e-7854152574fc",
+      "name": "Start manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "c3f9bdba-29c2-46bc-b89c-1de57600a91f",
+      "name": "Sample contact",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [260, 0],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"first_name\": \"Alex\",\n  \"last_name\": \"Rivera\",\n  \"domain\": \"studio.example.com\"\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "4300b16f-51af-47be-a740-e5cf5adbe0e9",
+      "name": "Check patterns and mail routing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://workemailfinder.com/api/mcp",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  jsonrpc: \"2.0\",\n  id: $itemIndex + 1,\n  method: \"tools/call\",\n  params: {\n    name: \"find_work_email_patterns\",\n    arguments: {\n      first_name: String($json.first_name ?? \"\").trim(),\n      last_name: String($json.last_name ?? \"\").trim(),\n      domain: String($json.company_domain ?? \"\").trim() || String($json.domain ?? \"\").trim()\n    }\n  }\n} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "1bf0641b-6ba6-4c54-bda1-46584921b201",
+      "name": "Review the result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [780, 0],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const result = $json.result;\n  const text = result?.content?.[0]?.text;\n  let data = null;\n  if (typeof text === \"string\") {\n    try { data = text.parseJson(); } catch (error) { data = null; }\n  }\n  const error = $json.error || result?.isError || data?.error || !data?.domain;\n  const invalid = data?.error === \"invalid_input\" || data?.error === \"Use the Latin spelling of the first name.\";\n  const mail = !error && typeof data.hasMail === \"boolean\" ? data.hasMail : null;\n  return {\n    row: $json.id,\n    domain: data?.domain ?? null,\n    hasMail: mail,\n    next_step: mail === false ? \"stop\" : mail === true ? \"review\" : invalid ? \"check_input\" : \"retry\",\n    patterns: mail === true && Array.isArray(data?.top) ? data.top.map(p => p.pattern) : [],\n    issue: data?.error ?? $json.error?.message ?? (mail === null ? \"No usable DNS result\" : null)\n  };\n})() }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start manually": {
+      "main": [
+        [
+          {
+            "node": "Sample contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample contact": {
+      "main": [
+        [
+          {
+            "node": "Check patterns and mail routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check patterns and mail routing": {
+      "main": [
+        [
+          {
+            "node": "Review the result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

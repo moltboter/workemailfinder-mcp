@@ -51,11 +51,15 @@ args = ["-y", "github:moltboter/workemailfinder-mcp"]
 
 ## Local vs hosted
 
-This package guesses patterns; it does not know which pattern a given company actually uses. The hosted WorkEmailFinder server adds company format data and single-address verification:
+This local package has three tools. The hosted WorkEmailFinder endpoint has six free tools, including ranked patterns and domain mail routing. Both return suggestions and diagnostics. For verified email lookups, use the [website](https://workemailfinder.com/). Only verified results use credits.
 
 - Remote MCP endpoint: `https://workemailfinder.com/api/mcp` (Streamable HTTP, no API key for the free tools)
 - Setup guide: https://workemailfinder.com/docs/mcp
 - Official MCP Registry: `com.workemailfinder/workemailfinder`
+
+## n8n example
+
+[Download the manual workflow, sample CSV and output](examples/n8n/). This optional example uses the hosted endpoint over HTTPS. It sends a first name, last name and company domain when you run it. No API key is needed. The sample uses no paid credits and sends no email.
 
 ## Glama
 
