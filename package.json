@@ -1,0 +1,22 @@
+{
+  "name": "workemailfinder-mcp",
+  "version": "1.0.0",
+  "description": "Local MCP server: work email format guesses, email list checks and MX/SPF/DMARC/DKIM lookups. No API key.",
+  "type": "module",
+  "bin": { "workemailfinder-mcp": "dist/index.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --banner:js='#!/usr/bin/env node' && chmod +x dist/index.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "keywords": ["mcp", "model-context-protocol", "email", "email-finder", "spf", "dmarc", "cold-email"],
+  "homepage": "https://workemailfinder.com/docs/mcp",
+  "license": "MIT",
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0",
+    "zod": "^4.0.0"
+  }
+}
