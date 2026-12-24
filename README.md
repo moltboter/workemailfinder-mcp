@@ -59,7 +59,7 @@ This local package has three tools. The hosted WorkEmailFinder endpoint has six 
 
 ## n8n example
 
-[Download the manual workflow, sample CSV and output](examples/n8n/). This optional example uses the hosted endpoint over HTTPS. It sends a first name, last name and company domain when you run it. No API key is needed. The sample uses no paid credits and sends no email.
+[Download the workflow and compare two sample runs](examples/n8n/). One domain has no mail route. The other returns six suggested formats. This optional example uses the hosted endpoint over HTTPS. It sends a first name, last name and company domain when you run it. No API key is needed. The sample uses no paid credits and sends no email.
 
 ## Glama
 

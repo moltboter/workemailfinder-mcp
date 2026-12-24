@@ -5,7 +5,7 @@ Use this example to screen a company domain and review common work email formats
 1. Download [workemailfinder-n8n.json](./workemailfinder-n8n.json) using GitHub's **Download raw file** button.
 2. In a new n8n workflow, choose **Import from File**. Inspect the HTTP Request node before running it.
 3. Leave the fictional contact unchanged and click **Execute workflow**.
-4. Open **Review the result** and compare it with the [sample output](./workemailfinder-n8n-result.json). The sample came from a manual run in n8n 2.50.19 on December 23, 2026.
+4. Open **Review the result** and compare it with the [stop result](./workemailfinder-n8n-result.json). The sample came from a manual run in n8n 2.50.19 on December 23, 2026.
 
 | Result | What to do |
 | --- | --- |
@@ -13,6 +13,12 @@ Use this example to screen a company domain and review common work email formats
 | `review` | Inspect the suggested patterns. A possible mail route does not confirm a personal mailbox. |
 | `check_input` | Supply a first name and a public company domain. |
 | `retry` | Read `issue`. Recheck temporary failures later. If the daily allowance is exhausted, wait for the next UTC day. |
+
+## Try a domain with mail routing
+
+Keep the fictional name in **Sample contact** and change just `domain` to `workemailfinder.com`. Run the workflow again. Our [recorded result](./workemailfinder-n8n-review.json) has `hasMail: true`, `next_step: "review"` and six suggested formats, including `{first}.{last}`.
+
+This run used our own domain on December 23, 2026. DNS records can change. A mail route tells you where a domain receives mail. It does not establish that a particular inbox exists. The workflow never sends a message or spends credits.
 
 ## Use a CSV or spreadsheet
 

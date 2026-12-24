@@ -1,0 +1,15 @@
+{
+  "row": 1,
+  "domain": "workemailfinder.com",
+  "hasMail": true,
+  "next_step": "review",
+  "patterns": [
+    "{first}",
+    "{first}.{last}",
+    "{f}{last}",
+    "{first}{last}",
+    "{first}{l}",
+    "{f}.{last}"
+  ],
+  "issue": null
+}
